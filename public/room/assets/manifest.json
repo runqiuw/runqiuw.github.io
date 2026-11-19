@@ -3513,6 +3513,74 @@
         "changes": "Static pose, simplified hidden detail, consolidated materials, original label atlas at 2048px, real-size shroud and original feet."
       },
       "preserve_materials": true
+    },
+    "milkyfrog_figure": {
+      "file": "milkyfrog_figure.glb",
+      "catalog": "Room/Collectibles",
+      "mount": "desk",
+      "size": [
+        0.082,
+        0.0497,
+        0.085
+      ],
+      "elevation": 0,
+      "roles": [
+        "accent"
+      ],
+      "triangles": 19884,
+      "bytes": 93744,
+      "description": "Original 奶蛙 (Milky Frog) vinyl figure, about 85 mm tall, in a wide kung-fu stance: one soft pear-shaped cream-yellow body with no neck, cream belly, bulging green-ringed black eyes, a thin smile, one palm pushed forward and one fist at the belly, hands and webbed feet fading to dark olive.",
+      "calibration": {
+        "height_m": 0.085,
+        "static": true
+      },
+      "license": "Original geometry after the official 奶蛙 design notes and the CC0 Meshy model by zeshentian1 (views only)."
+    },
+    "turntable": {
+      "file": "turntable.glb",
+      "catalog": "Room/Collectibles",
+      "mount": "desk",
+      "size": [
+        0.09,
+        0.0902,
+        0.0104
+      ],
+      "elevation": 0,
+      "roles": [
+        "frame"
+      ],
+      "triangles": 2160,
+      "bytes": 13144,
+      "description": "Original low motorised display turntable for a desk figure: 90 mm across and 10 mm tall, charcoal matte housing with a softly bevelled rim and a small blue status light at the front. The platter is the separate turntable_platter asset.",
+      "calibration": {
+        "diameter_m": 0.09,
+        "height_m": 0.01,
+        "platter_top_m": 0.014,
+        "static": true
+      },
+      "license": "Original geometry."
+    },
+    "turntable_platter": {
+      "file": "turntable_platter.glb",
+      "catalog": "Room/Collectibles",
+      "mount": "desk",
+      "size": [
+        0.084,
+        0.084,
+        0.004
+      ],
+      "elevation": 0,
+      "roles": [
+        "frame"
+      ],
+      "triangles": 1148,
+      "bytes": 7488,
+      "description": "Light-grey 84 mm turntable platter, 4 mm thick with a darker groove ring; it turns with the figure standing on it.",
+      "calibration": {
+        "diameter_m": 0.084,
+        "thickness_m": 0.004
+      },
+      "license": "Original geometry."
     }
   }
 }

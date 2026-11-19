@@ -10,7 +10,21 @@ import night from '../assets/img/room/poster-night.webp';
 ---
 
 <aside class="room" id="room-panel" aria-label="Runqiu's room">
-  <div class="frame">
+  <!-- Before first paint, so a hidden room doesn't flash open and shift the page. -->
+  <script is:inline>
+    try {
+      if (localStorage.getItem('room-panel') === 'hidden') document.documentElement.classList.add('room-collapsed');
+    } catch {}
+  </script>
+  <button class="reveal" type="button" id="room-reveal" aria-controls="room-frame" aria-expanded="false" title="Show the 3D room">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></svg>
+    <span>3D room</span>
+  </button>
+  <div class="frame" id="room-frame">
+    <button class="collapse" type="button" id="room-collapse" aria-controls="room-frame" aria-expanded="true" title="Hide the 3D room">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
+      <span class="sr">Hide the 3D room</span>
+    </button>
     <Image class="poster day" src={day} alt="Clay-style model of Runqiu’s room: bed, desk with two monitors, a pinboard, a game corner with a TV and a bookshelf." widths={[450, 900, 1182]} sizes="45vw" loading="eager" draggable="false" />
     <Image class="poster night" src={night} alt="" widths={[450, 900, 1182]} sizes="45vw" loading="eager" draggable="false" />
     <button class="enter" type="button" id="room-enter" hidden>Enter my room ⤢</button>
@@ -283,16 +297,38 @@ import night from '../assets/img/room/poster-night.webp';
     }
   }
 
+  // Desktop only: the panel can fold into a narrow rail so the page takes the whole width. The choice
+  // is remembered; a folded room isn't loaded, and a hidden frame stops drawing (room.ts).
+  const root = document.documentElement;
+  const collapsed = () => wide.matches && root.classList.contains('room-collapsed');
+  const collapseBtn = document.getElementById('room-collapse')!;
+  const revealBtn = document.getElementById('room-reveal')!;
+  const setCollapsed = (on: boolean) => {
+    root.classList.toggle('room-collapsed', on);
+    collapseBtn.setAttribute('aria-expanded', String(!on));
+    revealBtn.setAttribute('aria-expanded', String(!on));
+    try {
+      localStorage.setItem('room-panel', on ? 'hidden' : 'shown');
+    } catch {}
+    (on ? revealBtn : collapseBtn).focus({ preventScroll: true });
+    if (!on) startRoom?.();
+  };
+  let startRoom: (() => void) | null = null;
+  collapseBtn.setAttribute('aria-expanded', String(!collapsed()));
+  revealBtn.setAttribute('aria-expanded', String(!collapsed()));
+  collapseBtn.addEventListener('click', () => setCollapsed(true));
+  revealBtn.addEventListener('click', () => setCollapsed(false));
+
   if (webgl) {
     // Desktop: live room in the panel once the page is idle. Also start if a narrow window widens.
     let started = false;
-    const start = () => {
-      if (started || !wide.matches) return;
+    const start = (startRoom = () => {
+      if (started || !wide.matches || collapsed()) return;
       started = true;
       enterBtn.hidden = isFull;
       const run = () => load();
       'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 300);
-    };
+    });
     start();
     wide.addEventListener('change', start);
 
@@ -427,10 +463,77 @@ import night from '../assets/img/room/poster-night.webp';
   .enter,
   .exit,
   .help,
-  .loading {
+  .loading,
+  .collapse {
     position: absolute;
     z-index: 3;
     margin: 0;
+  }
+  /* Fold the panel away (desktop): a round chip in the frame's corner, and a slim "3D room" tab in
+     the rail that brings it back. Neither shows in the full-screen room or on mobile. */
+  .collapse,
+  .reveal {
+    border: 0;
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--clay);
+    transition: translate 0.35s var(--spring);
+  }
+  .collapse {
+    top: 14px;
+    right: 14px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .collapse:hover {
+    translate: -3px 0;
+  }
+  .reveal {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 40px;
+    padding: 14px 0;
+    border-radius: 999px;
+    font: 600 14px var(--font-display);
+  }
+  .reveal span {
+    writing-mode: vertical-rl;
+  }
+  .reveal:hover {
+    translate: 3px 0;
+  }
+  .collapse svg,
+  .reveal svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--blue);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .full .collapse {
+    display: none;
+  }
+  @media (min-width: 901px) {
+    :global(html.room-collapsed) .room:not(.full) .frame {
+      display: none;
+    }
+    :global(html.room-collapsed) .room:not(.full) .reveal {
+      display: flex;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .collapse,
+    .reveal {
+      transition: none;
+    }
   }
   .enter {
     right: 14px;

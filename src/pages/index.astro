@@ -112,6 +112,18 @@ const games = (await getCollection('games')).sort((a, b) => a.data.order - b.dat
   .split {
     display: grid;
     grid-template-columns: 42% minmax(0, 1fr);
+    transition: grid-template-columns 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Room folded into its rail (RoomPanel): the page takes the rest of the width. */
+  @media (min-width: 901px) {
+    :global(html.room-collapsed) .split {
+      grid-template-columns: 54px minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .split {
+      transition: none;
+    }
   }
   /* The column fills the space next to the room; its text stays a readable width, centred,
      while the footer's rule runs edge to edge. */

@@ -165,6 +165,21 @@ try {
   for(const p of tech){assert(p.min[0]>0&&p.max[0]<.36,`${p.name} crosses the bottom-right slot sides: ${JSON.stringify(p)}`);assert(p.min[1]>=.075&&p.max[1]<.431,`${p.name} crosses a shelf board`);assert(p.min[2]>-.16&&p.max[2]<.15,`${p.name} crosses the shelf back/front`);}
   assert(tech[0].max[0]<tech[1].min[0],'Android and graphics card intersect');
   console.log('PASS: Android and RTX 3070 fit the bottom-right shelf beside the toy room',tech);
+  // The turntable stands on the desk and the figure on its platter; the circle the figure sweeps
+  // when it turns stays on the desk and clear of its neighbours.
+  const frog=await evaluate(`(()=>{const {scene}=__shelf,Box=scene.getObjectByName('mattress_mesh').geometry.boundingBox.constructor;scene.updateMatrixWorld(true);
+    const get=n=>{const o=scene.getObjectByName(n);if(!o)throw Error('Missing '+n);return o;},box=o=>new Box().setFromObject(o,true);
+    const base=box(get('turntable')),platter=box(get('turntable_platter')),fig=box(get('milkyfrog_figure')),desk=box(get('desk')),c=base.getCenter(new base.min.constructor());
+    let r=0;for(const n of ['milkyfrog_figure','turntable_platter'])get(n).traverse(m=>{if(!m.isMesh)return;const p=m.geometry.getAttribute('position'),v=new base.min.constructor();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);r=Math.max(r,Math.hypot(v.x-c.x,v.z-c.z));}});
+    const swept=new Box(new base.min.constructor(c.x-r,base.min.y,c.z-r),new base.min.constructor(c.x+r,fig.max.y,c.z+r)).union(base),hits=[],found=[];
+    for(const n of ['nixie','tablet','monitor','jbl_flip6','mouse_superlight','headphones_black'])for(const q of scene.getObjectsByProperty('name',n)){found.push(n);if(box(q).intersectsBox(swept))hits.push(n);}
+    const a=b=>({min:b.min.toArray(),max:b.max.toArray()});return {base:a(base),platter:a(platter),figure:a(fig),swept:a(swept),desk:a(desk),radius:r,hits,found:found.length};})()`);
+  assert.equal(frog.found,7,'Desk neighbours for the frog check were not all found');
+  assert.deepEqual(frog.hits,[],'The turning figure sweeps into a desk prop');
+  assert(Math.abs(frog.base.min[1]-frog.desk.max[1])<.001,`Turntable floats or sinks into the desk: ${JSON.stringify(frog)}`);
+  assert(Math.abs(frog.figure.min[1]-frog.platter.max[1])<.001,`Milky frog floats or sinks into the platter: ${JSON.stringify(frog)}`);
+  assert(frog.swept.min[0]>frog.desk.min[0]+.01&&frog.swept.max[0]<frog.desk.max[0]-.01&&frog.swept.min[2]>frog.desk.min[2]+.01&&frog.swept.max[2]<frog.desk.max[2]-.01,`The turning figure overhangs the desk: ${JSON.stringify(frog)}`);
+  console.log('PASS: turntable on the desktop, frog on its platter; its swept circle clears the clock, tablet, monitors and peripherals',frog.radius.toFixed(3));
   console.log('PASS: TV collectibles fit the cabinet top and clear the screen body, remote, controller and console',collectibles);
   if(!process.env.ROOM_PROPS_ONLY){
   const drawCalls=await evaluate(`(()=>{const {renderer:r,scene,camera}=__shelf,auto=r.info.autoReset;r.info.autoReset=false;r.info.reset();r.render(scene,camera);const cached=r.info.render.calls;r.info.reset();scene.traverse(o=>{if(o.isLight&&o.castShadow)o.shadow.needsUpdate=true;});r.shadowMap.needsUpdate=true;r.render(scene,camera);const uncached=r.info.render.calls;r.info.autoReset=auto;return {cached,uncached};})()`);
@@ -271,6 +286,20 @@ try {
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:paperPoint.x+25,y:paperPoint.y-230,button:'left',buttons:0,clickCount:1});
   await sleep(4500);
   assert.equal(await evaluate("__shelf.scene.getObjectsByProperty('name','tissue-pulled').length"),0,'Released tissue did not clean itself up');
+  // A click on the figure turns its turntable (platter and figure together) and stops back at rest.
+  await evaluate("window.__turn=(()=>{let o=__shelf.scene.getObjectByName('milkyfrog_figure');while(o.parent!==__shelf.scene)o=o.parent;return o;})(),0");
+  assert(await evaluate("!!__turn.getObjectByName('turntable_platter')"),'The platter does not turn with the figure');
+  const frogPoint=await evaluate("__visiblePoint(__shelf.scene.getObjectByName('milkyfrog_figure'))");
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...frogPoint,button:'left',buttons:1,clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...frogPoint,button:'left',buttons:0,clickCount:1});
+  await sleep(900);
+  const turning=await evaluate('__turn.rotation.y');
+  assert(turning>.5,`Turntable did not turn on click: ${turning}`);
+  assert.equal(await evaluate('location.hash'),'#room/desk','Clicking the figure left the desk view');
+  assert.deepEqual(await evaluate('__shelf.camera.matrixWorld.elements'),deskCamera,'Turning the figure moved the desk camera');
+  await sleep(2400);
+  assert.equal(await evaluate('__turn.rotation.y'),0,'Turntable did not stop at its rest angle');
+  console.log('PASS: clicking the figure turns its turntable and stops at rest without moving the view',turning.toFixed(2));
   // Leaving the view must also release a motionless held sheet.
   await send('Input.dispatchMouseEvent',{type:'mousePressed',...(await evaluate("__visiblePoint(__shelf.scene.getObjectByName('tissue-ready'))")),button:'left',buttons:1,clickCount:1});await sleep(100);
   await evaluate(`document.querySelector('[data-closeup="back"]').click()`);await until("location.hash==='#room'",'back from desk');await sleep(1300);

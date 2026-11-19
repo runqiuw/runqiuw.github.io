@@ -132,6 +132,11 @@ export const PLACEMENTS: Placement[] = [
   { id: 'pc', asset: 'pc_era', at: [0.745, 3.5], z: 0.74 },
   // Nixie clock (Madison time) on the back-right corner, clear of the right monitor.
   { id: 'clock', asset: 'nixie', at: [2.07, 3.51], z: 0.74 },
+  // 奶蛙 (original, after the official design and a CC0 model's views, 85 mm) on a display turntable in
+  // front of the clock, turned toward the chair. The room stands its feet over the platter's centre.
+  { id: 'turntable', asset: 'turntable', at: [2.1, 3.37], z: 0.74, bounce: false },
+  { id: 'turntablePlatter', asset: 'turntable_platter', at: [2.1, 3.37], z: 0.75, bounce: false },
+  { id: 'milkyfrog', asset: 'milkyfrog_figure', at: [2.1, 3.37], z: 0.754, yaw: -30, bounce: false },
   { id: 'pinboard', asset: 'pinboard', at: [1.42, 3.7], z: 1.4, colors: { wood: '#c4925e' }, section: 'playground' },
   { id: 'tvstand', bounce: false, asset: 'tvstand', at: [2.86, 3.477], section: 'games' },
   { id: 'tv', asset: 'tv', at: [2.86, 3.55], z: 0.5, colors: { frame: BEZEL }, section: 'games' },
@@ -235,7 +240,7 @@ export interface CloseUp {
 export const CLOSEUPS: Record<string, CloseUp> = {
   desk: {
     object: 'desk', section: 'research',
-    targets: ['monitorL', 'monitorR', 'barL', 'barR', 'deskmat', 'keyboard', 'mouse', 'speaker', 'charger', 'tissues', 'tablet', 'coffee', 'pc', 'clock', 'deskBackpack', 'headphones'],
+    targets: ['monitorL', 'monitorR', 'barL', 'barR', 'deskmat', 'keyboard', 'mouse', 'speaker', 'charger', 'tissues', 'tablet', 'coffee', 'pc', 'clock', 'turntable', 'turntablePlatter', 'milkyfrog', 'deskBackpack', 'headphones'],
     shot: { center: [1.42, 3.35, 1.0], r: 0.94, dir: [0, -1, 0.6], far: 3.0, fitWidth: true },
   },
   board: { object: 'pinboard', section: 'playground', shot: { frame: ['pinboard'], dir: [0, -1, 0.04], pad: 0.95 } },
@@ -310,6 +315,10 @@ export const DECOR = { plant: 'plant', bed: 'bed', toys: ['plushUmich', 'plushUw
 /** How far a cabinet door (an asset's `doors`) swings open, in degrees, per placement and door node.
  * The TV stand's right door stops at 70°: from 75° it runs into the closet door's frame. */
 export const DOOR_OPEN: Record<string, Record<string, number>> = { tvstand: { door_L: 100, door_R: 70 } };
+
+/** The desk figure's turntable: in the desk close-up a click on the base, platter or figure turns
+ * `spins` about the base's centre `turns` times in `ms`, easing in and out back to the rest angle. */
+export const TURNTABLE = { base: 'turntable', spins: ['turntablePlatter', 'milkyfrog'], turns: 2, ms: 2600 };
 
 /** Pictures printed on an asset's `print` planes (the SJTU plush carries the emblem's inner field). */
 export const PRINTS: Record<string, string | Record<string, string>> = {

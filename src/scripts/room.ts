@@ -64,7 +64,7 @@ import type { createHoops } from './room-hoops';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCoffeeSteam } from './room-coffee';
-import { CLOSEUPS, COFFEE, DECOR, DOOR_OPEN, FABRIC_PRINTS, HOOPS, LABELS, LAMP_AIM, LIGHTS, PLACEMENTS, PRINTS, PROJECT_MODELS, WINDOWS, type Role, SCREENS, SHELL, SHOTS, type Shot as ShotDef } from './room.config';
+import { CLOSEUPS, COFFEE, DECOR, DOOR_OPEN, FABRIC_PRINTS, HOOPS, LABELS, LAMP_AIM, LIGHTS, PLACEMENTS, PRINTS, PROJECT_MODELS, WINDOWS, type Role, SCREENS, SHELL, SHOTS, TURNTABLE, type Shot as ShotDef } from './room.config';
 
 type Shot = { t: Vector3; dir: Vector3; r: number; far?: number; fitWidth?: boolean; box?: [number, number] };
 type Manifest = {
@@ -805,6 +805,47 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
     if (!chairTop || spin || Math.abs(chairV) < 0.02) return false;
     chairTop.rotation.y += chairV * dt;
     chairV *= Math.exp(-3.5 * dt);
+    return true;
+  };
+
+  // --- desk figure turntable (TURNTABLE): the platter and the figure hang in one pivot over the base's
+  // centre, the figure shifted so its feet (its lowest 4 mm) stand there. A click in the desk close-up
+  // turns them `turns` times, easing in and out back to the rest angle; none under reduced motion.
+  const turnBase = placed[TURNTABLE.base] ?? null;
+  const turnParts = TURNTABLE.spins.map((id) => placed[id]).filter((o): o is Object3D => !!o);
+  const turnPivot = turnBase && turnParts.length ? new Group() : null;
+  let turnStart = -1;
+  if (turnBase && turnPivot) {
+    turnPivot.position.copy(turnBase.position);
+    scene.add(turnPivot);
+    scene.updateMatrixWorld(true);
+    const figure = turnParts[turnParts.length - 1], v = new Vector3(), feet = new Vector3();
+    let low = Infinity, n = 0;
+    figure.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const pos = o.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) low = Math.min(low, v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).y);
+    });
+    figure.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const pos = o.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        if (v.y < low + 0.004) (feet.add(v), n++);
+      }
+    });
+    if (n) figure.position.add(turnBase.position.clone().sub(feet.divideScalar(n)).setY(0));
+    for (const o of turnParts) turnPivot.attach(o);
+  }
+  const turnOf = (o: Object3D | null) => {
+    for (; o; o = o.parent) if (o === turnBase || o === turnPivot) return true;
+    return false;
+  };
+  const stepTurntable = (now: number) => {
+    if (!turnPivot || turnStart < 0) return false;
+    const t = Math.min(1, (now - turnStart) / TURNTABLE.ms);
+    turnPivot.rotation.y = TURNTABLE.turns * Math.PI * 2 * (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+    if (t === 1) (turnPivot.rotation.y = 0), (turnStart = -1);
     return true;
   };
 
@@ -2018,6 +2059,10 @@ uniform float uStripEnd;
     if (!focused && o?.userData.closeup === 'desk') return pick(o);
     const light = switchOf(hit);
     if (light) return flip(light);
+    if (focused === 'desk' && turnOf(hit)) {
+      if (turnStart < 0 && !opts.reduceMotion) (turnStart = performance.now()), (dirty = true);
+      return;
+    }
     const blind = blindOf(hit);
     if (blind) {
       blind.t = blind.t > 0.5 ? 0.06 : 1;
@@ -2052,7 +2097,7 @@ uniform float uStripEnd;
     if (!full || down || flying || (focused && focused !== 'desk')) return;
     const surface = surfaceAt(e), hit = surface?.object ?? null;
     if (focused) {
-      if (focused === 'desk') canvas.style.cursor = switchOf(hit) || blindOf(hit) || openerOf(hit) || screenPick(surface) ? 'pointer' : '';
+      if (focused === 'desk') canvas.style.cursor = switchOf(hit) || blindOf(hit) || openerOf(hit) || turnOf(hit) || screenPick(surface) ? 'pointer' : '';
       return;
     }
     const o = interactiveOf(hit);
@@ -2714,6 +2759,7 @@ uniform float uStripEnd;
       resize();
     }
     if (stepOpeners(real)) dirty = shadowDirty = true;
+    if (stepTurntable(now)) dirty = shadowDirty = true;
     for (let left = real; left > 1e-6; left -= 1 / 60) {
       const h = Math.min(left, 1 / 60);
       // Their deformation only affects the visible material, not the depth shaders.
@@ -2798,7 +2844,7 @@ uniform float uStripEnd;
   warmUntil = performance.now() + 1800;
   // Opt-in access for the profiling and screenshot tools (bin/profile-room.mjs, bin/capture-room-baseline.mjs).
   (window as { __roomTestHook?: (room: object) => void }).__roomTestHook?.({
-    scene, camera: cam, renderer, controls, openers, pops, late,
+    scene, camera: cam, renderer, controls, openers, pops, late, turntable: turnPivot,
     draw: (force = true) => { if (force) forceShadows = shadowDirty = true; draw(); },
   });
   requestAnimationFrame(loop);
