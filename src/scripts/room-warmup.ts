@@ -126,7 +126,8 @@ export function roomWarmup(renderer: WebGLRenderer, scene: Scene, camera: Perspe
       for (const batch of byMaterial.values()) tasks.push(add(async () => {
         // Bound the compiles in flight: a single-threaded GPU process (software rendering) would
         // otherwise queue them all, and any synchronous GL call would wait for the whole queue.
-        while (inFlight >= 4) await new Promise(r => setTimeout(r, 8));
+        // Real drivers share them out: 16 takes 0.6 s off a first visit, 32 only 0.1 s more (M5).
+        while (inFlight >= (software ? 4 : 16)) await new Promise(r => setTimeout(r, 8));
         const copies: Material[] = [];
         try {
           const group = new Group();

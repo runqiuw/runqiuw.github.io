@@ -78,6 +78,9 @@ export function createToyWorld(bed: BedSpec, toys: Toy[], onImpact: (i: number, 
     b.quaternion.set(q.x, q.y, q.z, q.w);
     const p = b.quaternion.vmult(off).vadd(new Vec3(t.obj.position.x, t.obj.position.y, t.obj.position.z));
     b.position.copy(p);
+    // `step` draws between a body's last two positions; so far there is only this one.
+    for (const v of [b.previousPosition, b.interpolatedPosition]) v.copy(b.position);
+    for (const v of [b.previousQuaternion, b.interpolatedQuaternion]) v.copy(b.quaternion);
     b.addEventListener('collide', (e: { body: Body; contact: { getImpactVelocityAlongNormal: () => number } }) => {
       const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
       if (v > 0.4) onImpact(i, v, e.body === mattress);
@@ -105,8 +108,7 @@ export function createToyWorld(bed: BedSpec, toys: Toy[], onImpact: (i: number, 
     /** Pick up toy `i`; `at` is where its object (origin) should float (world). */
     grab(i: number, at: Vector3) {
       held = i;
-      const o = toys[i].obj.position;
-      heldOff.set(bodies[i].position.x - o.x, bodies[i].position.y - o.y, bodies[i].position.z - o.z);
+      bodies[i].quaternion.vmult(offs[i], heldOff);
       goal.set(at.x, at.y, at.z).vadd(heldOff, goal);
       bodies[i].wakeUp();
     },
@@ -148,14 +150,17 @@ export function createToyWorld(bed: BedSpec, toys: Toy[], onImpact: (i: number, 
         const l = local(b.position);
         if (l.y > bed.top - 0.1 && l.x > x0 - 0.3 && l.x < x1 + 0.3 && l.z > z0 - 0.3 && l.z < z1 + 0.3) continue;
         const c = toWorld(Math.min(x1 - 0.15, Math.max(x0 + 0.15, l.x)), bed.top + 0.25, Math.min(z1 - 0.15, Math.max(z0 + 0.15, l.z)));
-        b.position.copy(c);
+        // Moved, not flown there: nothing to draw in between.
+        for (const p of [b.position, b.previousPosition, b.interpolatedPosition]) p.copy(c);
         b.velocity.set(0, 0, 0);
         b.angularVelocity.set(0, 0, 0);
       }
       bodies.forEach((b, i) => {
-        const o = toys[i].obj, p = b.position.vsub(b.quaternion.vmult(offs[i]));
+        // Frames and 1/60 s steps don't line up: draw between the last two (see room-hoops.ts).
+        const still = b.sleepState === Body.SLEEPING, q = still ? b.quaternion : b.interpolatedQuaternion;
+        const o = toys[i].obj, p = (still ? b.position : b.interpolatedPosition).vsub(q.vmult(offs[i]));
         o.position.set(p.x, p.y, p.z);
-        o.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+        o.quaternion.set(q.x, q.y, q.z, q.w);
       });
       return true;
     },

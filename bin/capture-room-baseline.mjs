@@ -77,7 +77,7 @@ try{
   mkdirSync(out,{recursive:true});await send('Page.navigate',{url:site});
   await until('!!window.__fixture','room test hook');
   await until("document.querySelector('.frame.live')",'room live');
-  // Assets deferred until after the room is ready (the snack stash) must be shown before any capture.
+  // Props deferred until after the room is ready (`late` in room.config.ts) must be shown before any capture.
   await evaluate('__fixture.late');
   await evaluate('document.fonts.ready');await until("!__fixtureVideos.some(v=>v.dataset.fixturePending)",'video seeks');
   const environment=await evaluate(`({fixtureVersion:2,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,browser:navigator.userAgent,renderer:(()=>{const g=__fixture.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):null;})(),viewport:[1440,900],dpr:${dpr},clock:'2026-10-28T18:34:56Z',seed:123456789,videoFrame:'min(0.5 seconds, half duration)',map:${JSON.stringify(mapCache?'recorded OpenFreeMap assets':'fixed background fixture, no map tiles')},capture:'room WebGL canvas',settledSway:'zero',settledPops:'target',hoopsHistory:'settled earlier projectiles hidden'})`);

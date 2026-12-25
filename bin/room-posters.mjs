@@ -46,14 +46,14 @@ try {
   };
   await send('Page.enable'); await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride', { width:1440, height:900, deviceScaleFactor:2, mobile:false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source:"localStorage.setItem('theme','light');window.__posterReady=false;addEventListener('roomready',()=>window.__posterReady=true);" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source:"localStorage.setItem('theme','light');window.__posterReady=false;window.__roomTestHook=room=>room.late.then(()=>window.__posterReady=true);" });
   await send('Page.navigate', { url:site });
   const deadline = Date.now() + 150000;
   while (!await evaluate("window.__posterReady&&!!document.querySelector('.frame.live')")) {
     if (Date.now() > deadline) throw Error('Room preparation timed out; posters were not replaced');
     await sleep(200);
   }
-  await evaluate(`(()=>{const s=document.createElement('style');s.textContent='.enter,.loading,.help{display:none!important}.frame{border-radius:0!important;box-shadow:none!important}';document.head.append(s);})()`);
+  await evaluate(`(()=>{const s=document.createElement('style');s.textContent='.enter,.loading,.help,.collapse{display:none!important}.frame{border-radius:0!important;box-shadow:none!important}';document.head.append(s);})()`);
   for (const [theme, name] of [['light','day'], ['dark','night']]) {
     if (await evaluate('document.documentElement.dataset.theme') !== theme) await evaluate("document.getElementById('theme-switch').click()");
     while (images.size) {
@@ -63,6 +63,8 @@ try {
     await sleep(2200); // Finish the real theme/blind transition and present uploaded artwork.
     const frame = await evaluate("(()=>{const r=document.querySelector('.frame').getBoundingClientRect();return {left:Math.round(r.x*2),top:Math.round(r.y*2),width:Math.round(r.width*2),height:Math.round(r.height*2)};})()");
     const png = Buffer.from((await send('Page.captureScreenshot', { format:'png' })).data, 'base64');
+    // Software rendering can still be behind at this point: never replace a poster with an empty frame.
+    if ((await sharp(png).extract(frame).stats()).channels[0].stdev < 8) throw Error(`The ${name} room was not drawn yet; its poster was not replaced (try a CHROME with a hardware GPU)`);
     const output = new URL(`../src/assets/img/room/poster-${name}.webp`, import.meta.url);
     const info = await sharp(png).extract(frame).webp({ quality:88 }).toFile(output.pathname);
     console.log(`poster-${name}: ${info.width}x${info.height} ${(info.size/1024).toFixed(0)} KB`);

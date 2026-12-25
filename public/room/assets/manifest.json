@@ -3519,22 +3519,22 @@
       "catalog": "Room/Collectibles",
       "mount": "desk",
       "size": [
-        0.082,
-        0.0497,
+        0.0505,
+        0.041,
         0.085
       ],
       "elevation": 0,
       "roles": [
         "accent"
       ],
-      "triangles": 19884,
-      "bytes": 93744,
-      "description": "Original 奶蛙 (Milky Frog) vinyl figure, about 85 mm tall, in a wide kung-fu stance: one soft pear-shaped cream-yellow body with no neck, cream belly, bulging green-ringed black eyes, a thin smile, one palm pushed forward and one fist at the belly, hands and webbed feet fading to dark olive.",
+      "triangles": 21826,
+      "bytes": 109948,
+      "description": "Original 奶蛙 (Milky Frog) vinyl figure, about 85 mm tall, standing with both hands on its big belly: one smooth pear-shaped yellow body with no neck, a small beaked mouth, bulging green eyes with black pupils, a cream belly patch, and hands and three-toed feet fading to olive.",
       "calibration": {
         "height_m": 0.085,
         "static": true
       },
-      "license": "Original geometry after the official 奶蛙 design notes and the CC0 Meshy model by zeshentian1 (views only)."
+      "license": "Original geometry after the official 奶蛙 design page (milkyfrog.com/design): its pose picture and side view."
     },
     "turntable": {
       "file": "turntable.glb",

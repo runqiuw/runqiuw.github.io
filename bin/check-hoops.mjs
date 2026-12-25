@@ -256,6 +256,29 @@ try {
       );
     return { game, scene, bar, views, turn, badge, toast, tick, pull };
   };
+  // Frames and 1/120 s physics steps don't line up: a 120 Hz screen's frame times (in 0.1 ms) hold
+  // none, one or two steps. The drawn flight must stay even all the same.
+  for (const hz of [60, 75, 120, 144]) {
+    const f = await fixture();
+    f.pull(120);
+    const projectile = f.scene.children.filter((c) => c.isGroup).at(-1),
+      released = now,
+      moves = [];
+    // 0.2 s: before it reaches the backboard.
+    for (let i = 1; i <= hz * 0.2; i++) {
+      const drawn = projectile.position.clone(),
+        last = now;
+      now = Math.round((released + (i * 1000) / hz) * 10) / 10;
+      f.game.step((now - last) / 1000);
+      moves.push(projectile.position.distanceTo(drawn));
+    }
+    // The first two frames may still hold the point of release.
+    for (let i = 3; i < moves.length; i++)
+      assert(
+        Math.abs(moves[i] / moves[i - 1] - 1) < 0.1,
+        `Flight stutters at ${hz} Hz: ${moves.map((m) => (m * 100).toFixed(1)).join(" ")} cm per frame`,
+      );
+  }
   // Every authored angle must be playable with all three actual projectile shapes, at a pull
   // reachable from the fixed on-screen hand. Also compare the displayed arc to the live flight.
   const makes = [],

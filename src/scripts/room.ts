@@ -125,17 +125,26 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
   const shadowModule = import('./room-shadows');
   MeshoptDecoder.useWorkers(Math.min(2, navigator.hardwareConcurrency || 2));
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // The snack stash is behind a closed cabinet door; only a sliver shows through the gap in the
-  // Games view. Unless the room opens there, it loads after the room is ready.
-  const lateAssets = new Set(opts.section === 'games' || location.hash.startsWith('#room') ? [] : ['snack_stash']);
-  const names = [...new Set([...PLACEMENTS.map(p => p.asset), ...Object.values(PROJECT_MODELS).map(p => p.asset)])]
-    .filter(n => !lateAssets.has(n));
+  // One more try per file: a dropped request would leave its object out, or the whole room if a
+  // camera shot frames it.
+  const load = (names: string[]) => Promise.all(names.map(async n => {
+    const get = () => loader.loadAsync(`${ASSETS}${n}.glb`);
+    try { return await get(); } catch { return get().catch(() => null); }
+  }));
+  // A few small props (`late`) make up most of the download and a third of the shaders. The room
+  // goes live without them; their files follow the others while those are being prepared.
+  const lateProps = PLACEMENTS.filter(p => p.late && p.late !== opts.section);
+  const names = [...new Set([...PLACEMENTS.filter(p => !lateProps.includes(p)).map(p => p.asset), ...Object.values(PROJECT_MODELS).map(p => p.asset)])];
   const downloads = Promise.all([
     fetch(ASSETS + 'manifest.json').then(r => r.json() as Promise<Manifest>),
-    Promise.all(names.map(n => loader.loadAsync(`${ASSETS}${n}.glb`).catch(() => null))),
+    load(names),
     Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]),
   ]);
+  const lateModels = downloads.then(() => load(lateProps.map(p => p.asset)), () => []);
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
+  // Reading every program's compile log blocks the page until the driver is done with it (~0.9 s
+  // in all on a first visit); it only helps while writing shaders.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
@@ -735,7 +744,7 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
   // Contact shadows: a soft dark patch where each floor or desk object meets its surface, sized to the
   // footprint of its lowest 6 cm (legs, base, wheels). Real-time shadows are too sharp and too faint
   // right at the contact; this gives things weight. Painted once, so it costs nothing per frame.
-  {
+  const contactShadow = (() => {
     const { c, x, tex } = canvasTex(128, 128);
     x.shadowColor = 'rgba(30, 22, 40, 0.75)';
     x.shadowBlur = 22;
@@ -745,10 +754,10 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
     // this patch through a thin phone/tablet. Keep its real depth; ties never cover a prop.
     const mat = new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthFunc: LessDepth });
     const v = new Vector3();
-    for (const p of PLACEMENTS) {
+    return (p: (typeof PLACEMENTS)[number]) => {
       const mount = manifest.assets[p.asset]?.mount;
       // Not the toys on the bed: they get thrown around, and a painted patch would stay behind.
-      if ((mount !== 'floor' && mount !== 'desk') || ['rug', 'court'].includes(p.asset) || DECOR.toys.includes(p.id) || !placed[p.id]) continue;
+      if ((mount !== 'floor' && mount !== 'desk') || ['rug', 'court'].includes(p.asset) || DECOR.toys.includes(p.id) || !placed[p.id]) return;
       const g = placed[p.id], base = new Box3().setFromObject(g).min.y, foot = new Box3();
       g.traverse((o) => {
         if (!(o instanceof Mesh)) return;
@@ -758,7 +767,7 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
           if (v.y < base + 0.06) foot.expandByPoint(v);
         }
       });
-      if (foot.isEmpty()) continue;
+      if (foot.isEmpty()) return;
       const fs = foot.getSize(new Vector3()), fc = foot.getCenter(new Vector3());
       // The texture's dark core fills its middle 47%; pad so the blur reaches past the footprint.
       const patch = new Mesh(new PlaneGeometry((fs.x + 0.08) / 0.62, (fs.z + 0.08) / 0.62), mat);
@@ -766,8 +775,9 @@ export async function mountRoom(frame: HTMLElement, opts: RoomOptions) {
       patch.position.set(fc.x, base + 0.002, fc.z);
       patch.raycast = () => {};
       scene.add(patch);
-    }
-  }
+    };
+  })();
+  PLACEMENTS.forEach(contactShadow);
 
   // --- TV ambilight: no LED strip, just its glow. A soft halo on the wall behind the TV (additive,
   // so black adds nothing) and a point light that tints the wall and stand; both breathe in `draw`.
@@ -1891,6 +1901,7 @@ uniform float uStripEnd;
       }
       canvas.style.cursor = 'grab';
       dirty = true;
+      void preparation.enqueue(prepareHoops);
     };
     if (ms && !opts.reduceMotion) tweenTo(q, ms, easeOut, 'full', arrive, clock);
     else {
@@ -2258,7 +2269,7 @@ uniform float uStripEnd;
 
   // --- trash-can basketball (the `hoops` close-up): a bin past the foot of the bed and a backboard
   // taped on the wall above it. The game (room-hoops.ts: projectiles, aiming, physics, score) loads
-  // the first time the close-up opens.
+  // once the full-screen room is open, so its close-up can start right away.
   const binObj = placed[HOOPS.bin] ?? null;
   let backboardBox: Box3 | undefined;
   if (binObj) {
@@ -2309,15 +2320,22 @@ uniform float uStripEnd;
   let hoops: ReturnType<typeof createHoops> | null = null;
   let hoopsPose: (() => { p: Vector3; t: Vector3; fov: number }) | null = null;
   let hoopsLoading = false;
-  const enterHoops = () => {
-    if (hoops) return hoops.enter();
-    if (hoopsLoading || !binObj) return;
+  const prepareHoops = () => {
+    if (hoops || hoopsLoading || !binObj) return;
     hoopsLoading = true;
     const ys = SHELL.outline.map(([, y]) => y), xs = SHELL.outline.map(([x]) => x);
     const bedBox = bedObj ? new Box3().setFromObject(bedObj) : null;
     if (bedBox) bedBox.max.y = bedObj!.localToWorld(new Vector3(0, bedTop, 0)).y;
     const courtBox = placed.court ? new Box3().setFromObject(placed.court) : null;
-    const furnitureBoxes = HOOPS.obstacles.flatMap((id) => placed[id] ? [new Box3().setFromObject(placed[id])] : []);
+    const furnitureBoxes = HOOPS.obstacles.flatMap((id) => {
+      if (placed[id]) return [new Box3().setFromObject(placed[id])];
+      // A late prop still on its way: the size it will have, standing in its place.
+      const p = lateProps.find((p) => p.id === id);
+      if (!p) return [];
+      const [w, d, h] = assetInfo(id).size;
+      return [new Box3(new Vector3(-w / 2, 0, -d / 2), new Vector3(w / 2, h, d / 2)).applyMatrix4(
+        new Matrix4().makeRotationY(MathUtils.degToRad(p.yaw ?? 0)).setPosition(P(p.at[0], p.at[1], p.z ?? 0)))];
+    });
     import('./room-hoops')
       .then(({ createHoops, hoopsView }) => {
         hoops = createHoops({
@@ -2351,7 +2369,8 @@ uniform float uStripEnd;
             preparation.prepare(meshes),
           ]),
         });
-        if (focused === 'hoops') hoops.enter();
+        // The camera got there first. If it's still flying in, `focus` starts the game when it lands.
+        if (focused === 'hoops' && !flying) hoops.enter();
       })
       .catch((err) => console.warn('Hoops failed to load.', err))
       .finally(() => (hoopsLoading = false));
@@ -2393,7 +2412,7 @@ uniform float uStripEnd;
   const closeupHooks: Record<string, { enter?: () => void; leave?: () => void }> = {
     desk: { enter: () => { void import('./room-tissues').then(m => { tissues = m.addTissues(placed.tissues, canvas, cam, () => full && focused === 'desk' && !flying, surfaceAt, () => { dirty = shadowDirty = true; }); }); }, leave: () => tissues?.leave() },
     board: { leave: () => closeBoard() },
-    hoops: { enter: () => enterHoops(), leave: () => hoops?.leave() },
+    hoops: { enter: () => hoops?.enter(), leave: () => hoops?.leave() },
     map: { enter: () => { void import('./room-travel').then(m => { travel = m.addTravel(placed.travelMap, canvas, cam, () => full && focused === 'map' && !flying, () => { dirty = true; }, () => opts.onBack()); }); }, leave: () => travel?.leave() },
   };
   const flyTo = (q: { t: Vector3; p: Vector3; fov?: number }, id: string) =>
@@ -2425,7 +2444,10 @@ uniform float uStripEnd;
     labels.hidden = true;
     hover();
     canvas.style.cursor = '';
-    await flyTo(place(closeShots[id]), `closeup:${id}`);
+    if (id === 'hoops') prepareHoops();
+    // The game opens with its own camera move to the first throwing spot. Once it's loaded that one
+    // starts from here, without a stop at the close-up's shot.
+    if (id !== 'hoops' || !hoops) await flyTo(place(closeShots[id]), `closeup:${id}`);
     if (focused === id) closeupHooks[id]?.enter?.();
     dirty = true;
   };
@@ -2813,14 +2835,14 @@ uniform float uStripEnd;
   const section = document.documentElement.dataset.section;
   if (section && shots[section]) { active = section; jump(shots[section]); }
   item = document.documentElement.dataset.item ?? '';
-  // Late assets are placed hidden, prepared like the rest, then shown.
+  // Late props are placed hidden, prepared like the rest, then shown.
   const loadLate = async () => {
-    const late = PLACEMENTS.filter(p => lateAssets.has(p.asset));
-    const scenes = await Promise.all(late.map(p => loader.loadAsync(`${ASSETS}${p.asset}.glb`).then(g => g.scene, () => null)));
+    const models = await lateModels;
     const added: Object3D[] = [], meshes: Mesh[] = [];
-    late.forEach((p, i) => {
-      if (!scenes[i]) return;
-      const g = placeAsset(p, scenes[i]);
+    lateProps.forEach((p, i) => {
+      const src = models[i]?.scene;
+      if (!src) return;
+      const g = placeAsset(p, src);
       g.visible = false;
       g.updateMatrixWorld(true);
       if (p.on && placed[p.on]) placed[p.on].attach(g);
@@ -2833,9 +2855,10 @@ uniform float uStripEnd;
     warmMeshes.push(...meshes);
     blockers.push(...meshes);
     added.forEach(g => (g.visible = true));
+    lateProps.forEach(contactShadow);
     dirty = shadowDirty = true;
   };
-  const late = lateAssets.size ? loadLate().catch(() => {}) : Promise.resolve();
+  const late = loadLate().catch(() => {});
   const shadows = await shadowModule;
   // Every map exists after preparation (see room-warmup.ts); keep only their depth textures.
   shadows.dropShadowColor(renderer, shadowLights);
@@ -2857,5 +2880,5 @@ uniform float uStripEnd;
   });
   window.addEventListener('themechange', (e) => setTheme((e as CustomEvent<'light' | 'dark'>).detail));
   window.dispatchEvent(new Event('roomready'));
-  return { canvas, enterFull, exitFull, focus, unfocus, visit };
+  return { canvas, enterFull, exitFull, focus, unfocus, visit, late };
 }

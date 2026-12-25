@@ -33,12 +33,15 @@ try {
   const evaluate = (expression) => send('Runtime.evaluate', { expression, awaitPromise: true });
 
   await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
+  // Everything in the room, also the small props that follow it (`late` in room.config.ts).
+  await send('Page.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__roomTestHook = (room) => room.late.then(() => (window.__complete = true));' });
   await send('Page.navigate', { url: `${SITE}/` });
   await sleep(1200);
   await evaluate(`localStorage.setItem('theme', 'light'); location.reload(); 1`);
   await sleep(800);
   await evaluate(`(async () => {
-    for (let i = 0; i < 150 && !document.querySelector('.frame.live'); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 900 && !(window.__complete && document.querySelector('.frame.live')); i++) await new Promise((r) => setTimeout(r, 100));
     await new Promise((r) => setTimeout(r, 600));
     const st = document.createElement('style');
     st.textContent = '.help,.exit,.room-pins{display:none!important}';

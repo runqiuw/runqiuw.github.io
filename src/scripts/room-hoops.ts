@@ -1,5 +1,5 @@
-// Trash-can basketball in the room's `hoops` close-up, with cannon-es. Loaded by room.ts the first
-// time that close-up opens, so neither the page nor the room pays for it before.
+// Trash-can basketball in the room's `hoops` close-up, with cannon-es. Loaded by room.ts once the
+// full-screen room is open, so the page and its panel never pay for it.
 // Paper, bottle and bouncy ball rotate automatically. Each round moves the throwing spot and its
 // camera; shots outside the rug's three-point arc score three, others two. A fading guide uses the
 // same collision world and release state as the throw, but omits the last fifth and any bounces.
@@ -458,6 +458,9 @@ export function createHoops(o: HoopsSpec) {
     body.quaternion.set(hand.quaternion.x, hand.quaternion.y, hand.quaternion.z, hand.quaternion.w);
     body.velocity.set(v.x, v.y, v.z);
     body.angularVelocity.set(right.x * spec.spin, right.y * spec.spin, right.z * spec.spin);
+    // `step` draws between a body's last two positions; a new one has only this one.
+    for (const p of [body.previousPosition, body.interpolatedPosition]) p.copy(body.position);
+    for (const q of [body.previousQuaternion, body.interpolatedQuaternion]) q.copy(body.quaternion);
     return body;
   };
 
@@ -725,14 +728,18 @@ export function createHoops(o: HoopsSpec) {
         world.step(STEP, dt, 8);
         for (const s of [...thrown]) {
           const b = s.body;
-          s.obj.position.set(b.position.x, b.position.y, b.position.z);
-          s.obj.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
           // Fallen out of the room: gone. Cap post-launch fidgeting at 10 s; contact wake/sleep
           // cycles on the bed or between old throws must not continually renew that budget.
           if (b.position.y < -0.5) retire(s);
           else if (b.sleepState !== Body.SLEEPING && now - s.t > 10000) {
             b.sleep();
           }
+          // A frame rarely holds a whole number of physics steps (at 120 Hz: none, one or two), so
+          // drawing the last one makes a throw stutter. Draw between the last two instead.
+          const still = b.sleepState === Body.SLEEPING;
+          const p = still ? b.position : b.interpolatedPosition, q = still ? b.quaternion : b.interpolatedQuaternion;
+          s.obj.position.set(p.x, p.y, p.z);
+          s.obj.quaternion.set(q.x, q.y, q.z, q.w);
         }
         moving = true;
       }

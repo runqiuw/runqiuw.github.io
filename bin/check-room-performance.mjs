@@ -99,7 +99,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable'); await send('Debugger.enable');
   const { breakpointId } = await send('Debugger.setBreakpointByUrl', { url: `${site}/_astro/${file}`, lineNumber: position.line, columnNumber: position.character });
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('theme', 'light');" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('theme', 'light');addEventListener('roomready',()=>window.__roomReadyAt=performance.now(),{once:true});" });
   if(process.env.NO_PARALLEL)await send('Page.addScriptToEvaluateOnNewDocument',{source:`const get=WebGL2RenderingContext.prototype.getExtension;WebGL2RenderingContext.prototype.getExtension=function(name){return name==='KHR_parallel_shader_compile'?null:get.call(this,name);};`});
   if(process.env.NO_IDLE)await send('Page.addScriptToEvaluateOnNewDocument',{source:'delete window.requestIdleCallback;'});
   await send('Fetch.enable',{patterns:[{urlPattern:'https://tiles.openfreemap.org/styles/*'},{urlPattern:'https://get.geojs.io/*'},...(process.env.UNINITIALIZED_SHADOWS?[{urlPattern:`${site}/_astro/${file}`}]:[])]});
@@ -107,11 +107,20 @@ try {
   await Promise.race([captured, sleep(45000).then(() => { throw new Error('Room render was not captured'); })]);
   await send('Debugger.disable');
   await until("document.querySelector('.frame.live')", 'live room');
-  // The snack stash behind the cabinet door is requested only after the first-screen models arrive.
-  await until("performance.getEntriesByType('resource').some(e=>e.name.endsWith('/snack_stash.glb')&&e.responseEnd>0)",'deferred snack stash');
-  const late=await evaluate(`(()=>{const glb=performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.glb')),snack=glb.find(e=>e.name.endsWith('/snack_stash.glb'));return {snack:snack.startTime,first:Math.max(...glb.filter(e=>e!==snack&&e.startTime<snack.startTime).map(e=>e.responseEnd))};})()`);
-  assert(late.snack>=late.first,`Snack stash was part of the first-screen download: ${JSON.stringify(late)}`);
-  console.log('PASS: snack stash loads after the first-screen models',late);
+  // The small props marked `late` are requested only after the first-screen models have arrived. The
+  // panel keeps its still image up at the page top until they are in place, for 6 s at most.
+  const lateNames=[...readFileSync(new URL('../src/scripts/room.config.ts',import.meta.url),'utf8').matchAll(/asset: '(\w+)'.*\blate: /g)].map(m=>m[1]);
+  assert(lateNames.includes('snack_stash'),'No late props found in room.config.ts');
+  const lateState=()=>evaluate(`(()=>{const names=${JSON.stringify(lateNames)},glb=performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.glb')),isLate=e=>names.some(n=>e.name.endsWith('/'+n+'.glb')),props=glb.filter(isLate);
+    const shown=n=>{let o=__shelf.scene.getObjectByName(n);if(!o)return false;for(;o;o=o.parent)if(!o.visible)return false;return true;};
+    return {props:props.length,start:Math.min(...props.map(e=>e.startTime)),firstScreen:Math.max(...glb.filter(e=>!isLate(e)).map(e=>e.responseEnd)),missing:names.filter(n=>!shown(n)),waited:performance.now()-window.__roomReadyAt};})()`);
+  let late=await lateState();
+  assert(!late.missing.length||late.waited>=5900,`The live room replaced the still image before its late props were in place: ${late.missing}`);
+  for(const end=Date.now()+60000;late.missing.length&&Date.now()<end;late=await lateState())await sleep(200);
+  assert.equal(late.props,lateNames.length,'Some late props were not requested');
+  assert(late.start>=late.firstScreen,`Late props were part of the first-screen download: ${JSON.stringify(late)}`);
+  assert.deepEqual(late.missing,[],'Late props never appeared');
+  console.log('PASS: small props load after the first-screen models and the still image waits for them',late);
   await evaluate("document.getElementById('room-enter').click()");
   await until("location.hash==='#room'&&!document.querySelector('.room-pins').hidden", 'full room');
   await sleep(1600);

@@ -34,6 +34,9 @@ export interface Placement {
   ao?: boolean;
   /** Lie it on its back (logo face up) instead of standing it up; `at` is then its middle. */
   lie?: boolean;
+  /** Small scenery (no clicks) the room doesn't wait for: it loads next and appears once the room is
+   * live. With a section, not when the page opens there: that view shows it up close. */
+  late?: string | true;
 }
 
 export interface Wall {
@@ -132,11 +135,12 @@ export const PLACEMENTS: Placement[] = [
   { id: 'pc', asset: 'pc_era', at: [0.745, 3.5], z: 0.74 },
   // Nixie clock (Madison time) on the back-right corner, clear of the right monitor.
   { id: 'clock', asset: 'nixie', at: [2.07, 3.51], z: 0.74 },
-  // 奶蛙 (original, after the official design and a CC0 model's views, 85 mm) on a display turntable in
-  // front of the clock, turned toward the chair. The room stands its feet over the platter's centre.
+  // 奶蛙 (original, in the pose of its official picture, 85 mm) on a display turntable in front of the
+  // clock, turned so the desk close-up sees the picture's three-quarter view. The room stands its feet
+  // over the platter's centre.
   { id: 'turntable', asset: 'turntable', at: [2.1, 3.37], z: 0.74, bounce: false },
   { id: 'turntablePlatter', asset: 'turntable_platter', at: [2.1, 3.37], z: 0.75, bounce: false },
-  { id: 'milkyfrog', asset: 'milkyfrog_figure', at: [2.1, 3.37], z: 0.754, yaw: -30, bounce: false },
+  { id: 'milkyfrog', asset: 'milkyfrog_figure', at: [2.1, 3.37], z: 0.754, yaw: -65, bounce: false },
   { id: 'pinboard', asset: 'pinboard', at: [1.42, 3.7], z: 1.4, colors: { wood: '#c4925e' }, section: 'playground' },
   { id: 'tvstand', bounce: false, asset: 'tvstand', at: [2.86, 3.477], section: 'games' },
   { id: 'tv', asset: 'tv', at: [2.86, 3.55], z: 0.5, colors: { frame: BEZEL }, section: 'games' },
@@ -150,14 +154,14 @@ export const PLACEMENTS: Placement[] = [
   { id: 'tvRemote', asset: 'tv_remote', at: [2.975, 3.42], z: 0.551, on: 'console', section: 'games' },
   // Static collectibles flank the screen; the remote/controller ride on the small console.
   { id: 'biliPillow', asset: 'bili_pillow', at: [2.34, 3.37], z: 0.5, bounce: false },
-  { id: 'guldan', asset: 'guldan_figure', at: [3.39, 3.38], z: 0.5, bounce: false },
-  { id: 'm1917', asset: 'm1917_figure', at: [2.68, 3.37], z: 0.5, scale: 2, bounce: false },
+  { id: 'guldan', asset: 'guldan_figure', at: [3.39, 3.38], z: 0.5, bounce: false, late: 'games' },
+  { id: 'm1917', asset: 'm1917_figure', at: [2.68, 3.37], z: 0.5, scale: 2, bounce: false, late: 'games' },
   // Left bay: 373 × 362 × 384 mm clear. Both consoles stand at 1:1, Xbox left / PS5 Slim right.
   // The Slim's 358 mm body + 11 mm stand leave 15 mm overhead; its 155 mm base clears the Xbox.
   { id: 'xbox', asset: 'xbox_series_x', at: [2.3685, 3.48], z: 0.098, bounce: false, section: 'games' },
   { id: 'ps5', asset: 'ps5_slim', at: [2.542, 3.50], z: 0.0981, bounce: false, section: 'games' },
   // Textured snack stash inside the right bay, behind its opening door.
-  { id: 'snacks', asset: 'snack_stash', at: [3.259486, 3.518447], z: 0.098, on: 'tvstand', bounce: false },
+  { id: 'snacks', asset: 'snack_stash', at: [3.259486, 3.518447], z: 0.098, on: 'tvstand', bounce: false, late: 'games' },
   // Featured covers near the front; the two rows of spine-out cases sit behind them.
   { id: 'gameA', asset: 'gamebox', at: [2.76, 3.335], z: 0.104, section: 'games' },
   { id: 'gameB', asset: 'gamebox', at: [2.86, 3.335], z: 0.104, section: 'games' },
@@ -169,15 +173,15 @@ export const PLACEMENTS: Placement[] = [
   { id: 'shelf', asset: 'shelf', at: [0.15, 3.28], yaw: 90, colors: { wood: '#ffb36b' }, section: 'projects' },
   // 1:20 toy room on the empty bottom-left tier; scenery, independent of project hover.
   { id: 'roomMiniature', asset: 'room_miniature', at: [0.15, 3.10], z: 0.078, yaw: 100, bounce: false },
-  { id: 'android', asset: 'android_mascot', at: [0.15, 3.33], z: 0.078, yaw: 90, bounce: false },
-  { id: 'rtx3070', asset: 'rtx3070_fe', at: [0.15, 3.505], z: 0.078, yaw: 90, bounce: false },
+  { id: 'android', asset: 'android_mascot', at: [0.15, 3.33], z: 0.078, yaw: 90, bounce: false, late: 'projects' },
+  { id: 'rtx3070', asset: 'rtx3070_fe', at: [0.15, 3.505], z: 0.078, yaw: 90, bounce: false, late: 'projects' },
   { id: 'windowA', asset: 'window', at: [-0.064, 1.235], z: 0.61, yaw: 90, wall: 'W', ao: false, colors: { frame: BLUE, fabric: '#e2e4ff' } },
   { id: 'windowB', asset: 'window', at: [-0.064, 2.385], z: 0.61, yaw: 90, wall: 'W', ao: false, colors: { frame: BLUE, fabric: '#e2e4ff' } },
   // Single bed for now; the queen (`bed`) stays in the asset library for later.
   // Bedding: a blue-grey fitted sheet and pillow (fabric).
   { id: 'bed', asset: 'bed_single', at: [1.044, 0.553], yaw: 90, colors: { frame: BLUE, wood: '#ff9a72', fabric: '#9aa5c8' } },
   // On the open long side near the foot (+X), facing the room and leaning back toward the bed.
-  { id: 'backpack', asset: 'backpack', at: [1.79, 1.228], yaw: 180, bounce: false },
+  { id: 'backpack', asset: 'backpack', at: [1.79, 1.228], yaw: 180, bounce: false, late: true },
   { id: 'cart', asset: 'cart', at: [1.35, 1.30], bounce: false },
   // Bed-side south wall: loose gallery cluster, well clear of the hoop at x = 3 m.
   // All widths/heights are built into the Blender assets, in real metres.
@@ -194,7 +198,7 @@ export const PLACEMENTS: Placement[] = [
   { id: 'plushUw', asset: 'plush_uw', at: [0.9, 0.8], z: 0.63, yaw: 84, lie: true },
   { id: 'plushSjtu', asset: 'plush_sjtu', at: [1.3, 0.55], z: 0.63, yaw: 95, lie: true },
   { id: 'nightstand', asset: 'nightstand', at: [0.188, 1.315], yaw: 90, colors: { frame: '#1fbf93', wood: '#1fbf93' } },
-  { id: 'nightstandEssentials', asset: 'nightstand_essentials', at: [0.188, 1.315], z: 0.548, yaw: 90, bounce: false },
+  { id: 'nightstandEssentials', asset: 'nightstand_essentials', at: [0.188, 1.315], z: 0.548, yaw: 90, bounce: false, late: true },
   // Floor plant against the left wall between the two windows; its leaves sway when the view turns.
   { id: 'plant', asset: 'plant', at: [0.3, 1.81], yaw: 90 },
   { id: 'bedLamp', asset: 'desklamp', at: [0.2, 1.315], z: 0.7188, yaw: -70, colors: { frame: '#ffc93c', metal: '#ffc93c' } },
@@ -227,7 +231,7 @@ export const SHOTS: Record<string, Shot> = {
  * `object` (or its label) flies to `shot`; "Back" returns to the room and "See on page" goes to
  * `section`. Each one has its own URL (`#room/<id>`). Objects without a close-up still go straight
  * to their section. A close-up's own interaction (dragging cards on the board) lives in room.ts;
- * the hoops game lives in room-hoops.ts, loaded the first time its close-up opens.
+ * the hoops game lives in room-hoops.ts, loaded once the full-screen room is open.
  */
 export interface CloseUp {
   object: string;

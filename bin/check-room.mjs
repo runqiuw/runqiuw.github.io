@@ -43,6 +43,8 @@ try {
       const text = message.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
       if (/WebGLProgram|Shader Error/i.test(text)) errors.push(text);
     }
+    // The built site doesn't read shader compile logs; the browser reports a broken one when it is used.
+    if (message.method === 'Log.entryAdded' && /program not valid/.test(message.params.entry.text) && !errors.includes(message.params.entry.text)) errors.push(message.params.entry.text);
     pending.get(message.id)?.(message);
     pending.delete(message.id);
   });
@@ -72,6 +74,7 @@ try {
   };
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     localStorage.setItem('theme', 'light');
@@ -257,7 +260,12 @@ try {
     await closeup('board', 'playground');
     await measure('Board close-up', true);
     await back();
+    // The game loads once the room is open, so its close-up goes straight to the first throwing spot:
+    // the turn label is there right after the click, not after a flight to the bin.
+    await until("performance.getEntriesByType('resource').some(e => e.name.endsWith('/ball_bouncy.glb') && e.responseEnd > 0)", 'hoops loaded ahead');
+    const direct = evaluate("new Promise(done => addEventListener('click', () => setTimeout(() => done(document.querySelector('.hoops-turn')?.hidden === false), 80), { once: true, capture: true }))");
     await closeup('hoops', 'hoops');
+    assert(await direct, 'The hoops close-up stopped at the bin before its first turn');
     await until("document.querySelector('.hoops-turn')?.dataset.phase === 'ready'", 'automatic hoops turn');
     assert.equal(await evaluate("[...document.querySelectorAll('.closeup button')].filter(b => !b.hidden).length"), 1, 'Manual projectile buttons remain');
     await measure('Hoops close-up before a throw', true);

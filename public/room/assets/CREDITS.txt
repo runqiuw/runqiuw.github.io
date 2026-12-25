@@ -154,9 +154,8 @@ Engraved aubergine water jacket with silver collars and brass bands, floral muzz
 engraved receiver with rear grip, skull feed plate, small side ammunition box and brass folding bipod
 on the charcoal display plinth, with one rear post.
 
-奶蛙 (Milky Frog) desk figure — original geometry and vertex colours after the official design notes
-(https://milkyfrog.com/design) and the views of zeshentian1's CC0 Meshy model
-(https://www.meshy.ai/posts/奶蛙-01a19f9e-bf1b-77ff-b000-5f8fbf9835a7; none of its files were used).
+奶蛙 (Milky Frog) desk figure — original geometry and vertex colours modelled after the pose picture
+and side view on the official design page (https://milkyfrog.com/design; no model files were used).
 奶蛙 belongs to its creators. Display turntable and platter: original geometry.
 
 Bottom-shelf technology collectibles

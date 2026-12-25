@@ -132,6 +132,17 @@ import night from '../assets/img/room/poster-night.webp';
     done: () => a.playState === 'finished' || a.playState === 'idle',
   });
 
+  // Swaps the still for the prepared room; without the fade when the camera is about to move, or
+  // both views would show at once.
+  let held = false;
+  const goLive = (fade = true) => {
+    if (!held) return;
+    held = false;
+    frame.classList.toggle('cut', !fade);
+    frame.classList.add('live');
+  };
+  addEventListener('sectionchange', () => goLive(false));
+
   const load = () => {
     // The still stays until the room is fully prepared; say so instead of looking frozen.
     if (!room) loading.hidden = false;
@@ -147,8 +158,13 @@ import night from '../assets/img/room/poster-night.webp';
         }),
       )
       .then((r) => {
-        frame.classList.add('live');
         loading.hidden = true;
+        held = true;
+        // The still shows the page top, with the few small props that follow the room (`late`) in
+        // place. Leave it up there until they are, or they would vanish for a moment, but not for
+        // long on a slow machine; scrolling to a section or opening the room swaps it right away.
+        if (isFull || (document.documentElement.dataset.section ?? 'top') !== 'top') goLive();
+        else Promise.race([r.late, new Promise((done) => setTimeout(done, 6000))]).then(() => goLive());
         return r;
       });
     room.catch((err) => {
@@ -169,6 +185,7 @@ import night from '../assets/img/room/poster-night.webp';
     enterBtn.hidden = true;
     exitBtn.hidden = false;
     help.hidden = false;
+    goLive(false);
     const live = frame.classList.contains('live');
     if (!live) loading.hidden = false;
     // The page scroll stays put underneath; stop the browser from "restoring" it when we pop
@@ -459,6 +476,10 @@ import night from '../assets/img/room/poster-night.webp';
   }
   .frame.live .poster {
     opacity: 0 !important;
+  }
+  .frame.cut .poster,
+  .frame.cut :global(.room-canvas) {
+    transition: none;
   }
   .enter,
   .exit,
